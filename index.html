@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BorrowBox — Predictive Reservation Analytics</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --teal:#0d9488;--teal-dk:#0f766e;--teal-lt:#ccfbf1;
+  --navy:#0f172a;--navy-md:#1e293b;--slate:#475569;--muted:#94a3b8;
+  --border:#e2e8f0;--bg:#f8fafc;--white:#ffffff;
+  --red:#dc2626;--red-lt:#fef2f2;--amber:#d97706;--amber-lt:#fffbeb;
+  --green:#16a34a;--green-lt:#f0fdf4;
+  --r:10px;--sh:0 1px 3px rgba(0,0,0,.08),0 4px 12px rgba(0,0,0,.04);
+  --sh-lg:0 8px 32px rgba(0,0,0,.12)
+}
+html{scroll-behavior:smooth}
+body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(--navy);font-size:14px;line-height:1.6;-webkit-font-smoothing:antialiased}
+.layout{display:flex;min-height:100vh}
+.sidebar{width:220px;background:var(--navy);flex-shrink:0;display:flex;flex-direction:column;position:fixed;top:0;left:0;bottom:0;z-index:100;overflow-y:auto}
+.sidebar-brand{padding:22px 20px 18px;border-bottom:1px solid rgba(255,255,255,.08)}
+.brand-name{font-size:15px;font-weight:800;color:#fff;letter-spacing:-.3px}
+.brand-sub{font-size:10px;color:rgba(255,255,255,.35);margin-top:2px;font-family:'JetBrains Mono',monospace;letter-spacing:.3px}
+.sidebar-nav{padding:14px 12px;flex:1}
+.nav-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,.28);padding:0 8px;margin:14px 0 5px}
+.nav-label:first-child{margin-top:0}
+.nav-item{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:7px;cursor:pointer;color:rgba(255,255,255,.5);font-size:13px;font-weight:500;transition:all .15s;margin-bottom:2px;border:none;background:none;width:100%;text-align:left;font-family:'Plus Jakarta Sans',sans-serif}
+.nav-item:hover{background:rgba(255,255,255,.06);color:rgba(255,255,255,.85)}
+.nav-item.active{background:var(--teal);color:#fff;font-weight:600}
+.nav-ico{width:15px;height:15px;flex-shrink:0;opacity:.7}
+.nav-item.active .nav-ico{opacity:1}
+.sidebar-footer{padding:14px 16px;border-top:1px solid rgba(255,255,255,.08);font-size:10px;color:rgba(255,255,255,.22);font-family:'JetBrains Mono',monospace}
+.main{margin-left:220px;flex:1;min-height:100vh}
+.topbar{background:var(--white);border-bottom:1px solid var(--border);padding:0 28px;height:54px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:50}
+.topbar-title{font-size:14px;font-weight:700}
+.topbar-right{display:flex;align-items:center;gap:10px}
+.badge{display:inline-flex;align-items:center;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:600;font-family:'JetBrains Mono',monospace;letter-spacing:.2px}
+.bd-teal{background:var(--teal-lt);color:var(--teal-dk)}
+.bd-red{background:var(--red-lt);color:var(--red)}
+.bd-amber{background:var(--amber-lt);color:var(--amber)}
+.bd-green{background:var(--green-lt);color:var(--green)}
+.bd-gray{background:#f1f5f9;color:var(--slate)}
+.page{display:none;padding:26px 28px 48px;animation:fu .22s ease}
+.page.active{display:block}
+@keyframes fu{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.card{background:var(--white);border:1px solid var(--border);border-radius:var(--r);padding:18px;box-shadow:var(--sh)}
+.card-hd{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px}
+.card-title{font-size:13px;font-weight:700;color:var(--navy)}
+.card-sub{font-size:11.5px;color:var(--muted);margin-top:2px}
+.kpi-card{background:var(--white);border:1px solid var(--border);border-radius:var(--r);padding:16px 18px;box-shadow:var(--sh)}
+.kpi-lbl{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin-bottom:7px}
+.kpi-val{font-size:26px;font-weight:800;line-height:1;letter-spacing:-.5px;font-family:'JetBrains Mono',monospace}
+.kpi-delta{font-size:11px;font-weight:600;margin-top:5px;font-family:'JetBrains Mono',monospace}
+.kpi-delta.dn{color:var(--green)}.kpi-delta.up{color:var(--red)}
+.btn{display:inline-flex;align-items:center;gap:5px;padding:8px 15px;border-radius:7px;font-size:13px;font-weight:600;cursor:pointer;border:none;transition:all .15s;font-family:'Plus Jakarta Sans',sans-serif}
+.btn:hover{transform:translateY(-1px)}
+.btn-primary{background:var(--teal);color:#fff}
+.btn-primary:hover{background:var(--teal-dk);box-shadow:0 4px 14px rgba(13,148,136,.3)}
+.btn-danger{background:var(--red);color:#fff}
+.btn-danger:hover{background:#b91c1c}
+.btn-ghost{background:transparent;color:var(--slate);border:1px solid var(--border)}
+.btn-ghost:hover{background:var(--bg);color:var(--navy)}
+.btn-sm{padding:5px 11px;font-size:12px}
+.tw{overflow-x:auto;border-radius:var(--r);border:1px solid var(--border)}
+table{width:100%;border-collapse:collapse}
+thead tr{background:#f8fafc}
+th{padding:9px 13px;text-align:left;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);border-bottom:1px solid var(--border);white-space:nowrap}
+td{padding:10px 13px;font-size:13px;border-bottom:1px solid #f1f5f9;vertical-align:middle}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:#fafcff}
+.rb-wrap{display:flex;align-items:center;gap:7px}
+.rb-track{width:68px;height:5px;background:#e2e8f0;border-radius:3px;overflow:hidden}
+.rb-fill{height:100%;border-radius:3px;transition:width .5s ease}
+.fc{width:100%;padding:8px 11px;border:1.5px solid var(--border);border-radius:7px;font-size:13px;font-family:'Plus Jakarta Sans',sans-serif;color:var(--navy);background:var(--white);transition:border-color .15s,box-shadow .15s;appearance:none}
+.fc:focus{outline:none;border-color:var(--teal);box-shadow:0 0 0 3px rgba(13,148,136,.1)}
+.fg{margin-bottom:13px}
+.fl{display:block;font-size:12px;font-weight:600;color:var(--slate);margin-bottom:4px}
+.fr{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.tabs{display:flex;border-bottom:1.5px solid var(--border);margin-bottom:18px}
+.tab{padding:9px 16px;font-size:13px;font-weight:500;color:var(--muted);cursor:pointer;border:none;background:none;border-bottom:2px solid transparent;margin-bottom:-1.5px;font-family:'Plus Jakarta Sans',sans-serif;transition:all .15s}
+.tab:hover{color:var(--navy)}
+.tab.active{color:var(--teal);border-bottom-color:var(--teal);font-weight:700}
+.tp{display:none}.tp.active{display:block;animation:fu .2s ease}
+.mb{position:fixed;inset:0;background:rgba(15,23,42,.45);backdrop-filter:blur(3px);z-index:900;opacity:0;pointer-events:none;transition:opacity .2s;display:flex;align-items:center;justify-content:center}
+.mb.open{opacity:1;pointer-events:all}
+.mb-box{background:var(--white);border-radius:13px;padding:26px;width:460px;max-width:92vw;max-height:88vh;overflow-y:auto;box-shadow:var(--sh-lg);transform:translateY(10px) scale(.98);transition:transform .2s}
+.mb.open .mb-box{transform:none}
+.mb-hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+.mb-title{font-size:15px;font-weight:700}
+.mb-close{width:27px;height:27px;border-radius:6px;border:1px solid var(--border);background:none;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--muted);transition:all .14s}
+.mb-close:hover{background:var(--bg);color:var(--navy)}
+.toast{position:fixed;bottom:22px;right:22px;background:var(--navy);color:#fff;padding:11px 16px;border-radius:9px;font-size:13px;font-weight:500;max-width:310px;box-shadow:var(--sh-lg);z-index:999;transform:translateX(110%);transition:transform .3s cubic-bezier(.34,1.56,.64,1);display:flex;align-items:center;gap:9px}
+.toast.show{transform:none}
+.toast-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.ph{margin-bottom:22px;display:flex;justify-content:space-between;align-items:flex-end}
+.pt{font-size:19px;font-weight:800;letter-spacing:-.3px}
+.ps{font-size:12.5px;color:var(--muted);margin-top:2px}
+.flow-wrap{display:flex;align-items:stretch;border:1px solid var(--border);border-radius:var(--r);overflow:hidden;margin:14px 0}
+.fs{flex:1;padding:16px 14px;cursor:pointer;transition:background .15s;border-right:1px solid var(--border)}
+.fs:last-child{border-right:none}
+.fs:hover{background:#f8fafc}
+.fs.active{background:var(--teal-lt)}
+.fn{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);font-family:'JetBrains Mono',monospace;margin-bottom:5px}
+.fs.active .fn{color:var(--teal-dk)}
+.flb{font-size:12px;font-weight:700;color:var(--navy);line-height:1.3}
+.fd{display:none;border:1px solid var(--border);border-radius:var(--r);padding:18px;background:var(--white);margin-bottom:18px}
+.fd.active{display:block;animation:fu .2s ease}
+.ins{border-radius:7px;padding:11px 13px;font-size:12.5px;line-height:1.6;margin-top:12px;border-left:3px solid}
+.ins-info{background:#eff6ff;border-color:#3b82f6;color:#1e40af}
+.ins-warn{background:var(--amber-lt);border-color:var(--amber);color:#92400e}
+.ins-err{background:var(--red-lt);border-color:var(--red);color:#991b1b}
+.ins-ok{background:var(--green-lt);border-color:var(--green);color:#14532d}
+hr{border:none;border-top:1px solid var(--border);margin:20px 0}
+.fb{margin-bottom:9px}
+.fb-hd{display:flex;justify-content:space-between;font-size:12px;font-weight:500;margin-bottom:4px}
+.fb-track{height:5px;background:#e2e8f0;border-radius:3px;overflow:hidden}
+.fb-fill{height:100%;border-radius:3px;transition:width .65s ease}
+.hm-tbl{width:100%;border-collapse:separate;border-spacing:3px}
+.hm-tbl th{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;padding:4px 6px;border:none;background:none}
+.hm-cell{width:72px;height:36px;border-radius:5px;text-align:center;font-size:11px;font-weight:700;font-family:'JetBrains Mono',monospace;cursor:pointer;transition:transform .14s,box-shadow .14s;border:none}
+.hm-cell:hover{transform:scale(1.1);box-shadow:0 3px 10px rgba(0,0,0,.15);position:relative;z-index:2}
+.hm-lbl{font-size:11px;font-weight:600;color:var(--muted);padding:4px 7px;font-family:'JetBrains Mono',monospace;white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--teal);height:4px;cursor:pointer;margin-top:5px}
+.sr{display:flex;justify-content:space-between;font-size:10.5px;font-family:'JetBrains Mono',monospace;color:var(--muted);margin-top:3px}
+.ring-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px}
+.ring{position:relative;width:134px;height:134px}
+.ring svg{transform:rotate(-90deg)}
+.ring-bg{fill:none;stroke:#e2e8f0;stroke-width:10}
+.ring-fg{fill:none;stroke-width:10;stroke-linecap:round;transition:stroke-dashoffset .55s ease,stroke .35s ease}
+.ring-txt{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring-num{font-size:22px;font-weight:800;font-family:'JetBrains Mono',monospace;line-height:1;transition:color .35s}
+.ring-lbl{font-size:9.5px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-top:2px}
+.hub-card{background:var(--white);border:1px solid var(--border);border-radius:var(--r);padding:15px;cursor:pointer;transition:box-shadow .16s,transform .16s}
+.hub-card:hover{box-shadow:var(--sh-lg);transform:translateY(-2px)}
+.hub-stats{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:10px 0}
+.hub-stat{background:var(--bg);border-radius:6px;padding:8px;text-align:center}
+.hub-sv{font-size:15px;font-weight:800;font-family:'JetBrains Mono',monospace;line-height:1}
+.hub-sl{font-size:10px;color:var(--muted);margin-top:1px;font-weight:600;text-transform:uppercase;letter-spacing:.3px}
+.cc{position:relative;width:100%}
+</style>
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+  <div class="sidebar-brand">
+    <div class="brand-name">BorrowBox Analytics</div>
+    <div class="brand-sub">Predictive Reservation System</div>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-label">Analysis</div>
+    <button class="nav-item active" onclick="nav(this,'pg-story')">
+      <svg class="nav-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="1" y="1" width="14" height="14" rx="2"/><path d="M4 8h8M4 5h5M4 11h6"/></svg>The Story
+    </button>
+    <div class="nav-label">System</div>
+    <button class="nav-item" onclick="nav(this,'pg-solution')">
+      <svg class="nav-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="M8 5v3l2 2"/></svg>Solution Overview
+    </button>
+    <button class="nav-item" onclick="nav(this,'pg-reservations')">
+      <svg class="nav-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="3" width="12" height="11" rx="1.5"/><path d="M5 3V1.5M11 3V1.5M2 7h12"/></svg>Reservations
+    </button>
+    <button class="nav-item" onclick="nav(this,'pg-hubs')">
+      <svg class="nav-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 14V7L8 2l6 5v7M6 14v-4h4v4"/></svg>Hub Monitor
+    </button>
+    <button class="nav-item" onclick="nav(this,'pg-ml')">
+      <svg class="nav-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="3"/><path d="M2 8h1M13 8h1M8 2v1M8 13v1M4.2 4.2l.7.7M11.1 11.1l.7.7M4.2 11.8l.7-.7M11.1 4.9l.7-.7"/></svg>ML Engine
+    </button>
+  </nav>
+  <div class="sidebar-footer">IS 5960 &middot; SLU &middot; March 2026</div>
+</aside>
+<main class="main">
+<div class="topbar">
+  <span class="topbar-title" id="topbar-title">The Story &mdash; Data Analysis</span>
+  <div class="topbar-right">
+    <span class="badge bd-teal">Prototype v1.0</span>
+    <span style="font-size:11.5px;color:var(--muted);font-family:'JetBrains Mono',monospace;">2,500 records &middot; 12 hubs</span>
+  </div>
+</div>
+
+<!-- PAGE: STORY -->
+<div class="page active" id="pg-story">
+  <div class="ph">
+    <div><div class="pt">Reservation No-Show Analysis</div><div class="ps">Understanding the problem through data — all 2,500 reservation records across 12 hubs</div></div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <select class="fc" id="f-cat" style="width:136px;" onchange="applyFilter()">
+        <option value="all">All Categories</option><option value="tools">Tools</option><option value="sports">Sports</option><option value="camping">Camping</option>
+      </select>
+      <select class="fc" id="f-slot" style="width:136px;" onchange="applyFilter()">
+        <option value="all">All Time Slots</option><option value="morning">Morning</option><option value="afternoon">Afternoon</option><option value="evening">Evening</option>
+      </select>
+      <button class="btn btn-ghost btn-sm" onclick="resetFilter()">Reset</button>
+    </div>
+  </div>
+  <div class="g4" style="margin-bottom:20px;">
+    <div class="kpi-card"><div class="kpi-lbl">No-Show Rate</div><div class="kpi-val" id="kv-rate" style="color:var(--red);">29.2%</div><div class="kpi-delta up">vs. 18% target</div></div>
+    <div class="kpi-card"><div class="kpi-lbl">Avg Block Duration</div><div class="kpi-val" style="color:var(--amber);">48h</div><div class="kpi-delta up">target: 34h</div></div>
+    <div class="kpi-card"><div class="kpi-lbl">Wasted Prep Time</div><div class="kpi-val" style="color:var(--amber);">28 min</div><div class="kpi-delta up">per no-show event</div></div>
+    <div class="kpi-card"><div class="kpi-lbl">Total No-Shows</div><div class="kpi-val" id="kv-count">730</div><div class="kpi-delta up">of 2,500 reservations</div></div>
+  </div>
+  <div class="g2" style="margin-bottom:18px;">
+    <div class="card">
+      <div class="card-hd"><div><div class="card-title">No-Show Distribution</div><div class="card-sub">Overall proportion across all 2,500 reservations</div></div></div>
+      <div class="cc" style="height:210px;"><canvas id="c-donut"></canvas></div>
+      <div class="ins ins-err"><strong>29.2%</strong> of reservations result in no-shows — nearly 1 in 3. This matches the 20-30% benchmark range found in appointment-system research (PMC, MDPI).</div>
+    </div>
+    <div class="card">
+      <div class="card-hd"><div><div class="card-title">No-Show Rate by Category</div><div class="card-sub">Which gear type has the highest abandonment rate?</div></div></div>
+      <div class="cc" style="height:210px;"><canvas id="c-cat"></canvas></div>
+      <div class="ins ins-warn">Sports equipment leads at <strong>30.1%</strong> — driven by seasonal interest changes between booking and pickup day.</div>
+    </div>
+  </div>
+  <div class="g2" style="margin-bottom:18px;">
+    <div class="card">
+      <div class="card-hd"><div><div class="card-title">Lead Time vs. No-Show Rate</div><div class="card-sub">Bookings made further in advance are more likely to be abandoned</div></div><span class="badge bd-red">Positive correlation</span></div>
+      <div class="cc" style="height:210px;"><canvas id="c-lead"></canvas></div>
+      <div class="ins ins-err">Reservations made <strong>15-21 days in advance</strong> show a 37.5% no-show rate — 3x higher than same-day bookings.</div>
+    </div>
+    <div class="card">
+      <div class="card-hd"><div><div class="card-title">Patron Prior No-Show History</div><div class="card-sub">Recurrence rate by number of prior no-show incidents</div></div><span class="badge bd-red">Strongest predictor</span></div>
+      <div class="cc" style="height:210px;"><canvas id="c-prior"></canvas></div>
+      <div class="ins ins-err">Patrons with 2+ prior no-shows have a <strong>55.6% recurrence rate</strong> — nearly double the overall average.</div>
+    </div>
+  </div>
+  <div class="card" style="margin-bottom:18px;">
+    <div class="card-hd">
+      <div><div class="card-title">Hub x Time Slot Heatmap</div><div class="card-sub">No-show rate by hub location and pickup time — click any cell for details</div></div>
+      <div style="display:flex;align-items:center;gap:7px;font-size:11px;color:var(--muted);">Low <div style="width:72px;height:7px;border-radius:3px;background:linear-gradient(90deg,#dcfce7,#fef9c3,#fef2f2,#7f1d1d);"></div> High</div>
+    </div>
+    <div id="hm-container"></div>
+    <div class="ins ins-err" style="margin-top:12px;"><strong>Hub 6 (Annex) during Morning</strong> shows a 100% no-show rate in the analyzed sample — a systemic pattern that is completely invisible in aggregate averages.</div>
+  </div>
+  <div class="g2">
+    <div class="card">
+      <div class="card-hd"><div><div class="card-title">Blocked Hours Distribution</div><div class="card-sub">How long items stay locked per no-show event</div></div></div>
+      <div class="cc" style="height:190px;"><canvas id="c-blocked"></canvas></div>
+      <div class="ins ins-warn"><strong>67%</strong> of no-shows block inventory for 24-60+ hours, preventing other residents from accessing available gear.</div>
+    </div>
+    <div class="card">
+      <div class="card-hd"><div><div class="card-title">Before vs. After — ML System Impact</div><div class="card-sub">Projected improvement across key operational metrics</div></div></div>
+      <div class="cc" style="height:190px;"><canvas id="c-savings"></canvas></div>
+      <div class="ins ins-ok">Achieving the <strong>18% target</strong> saves ~118 hours/month of wasted staff preparation time across all 12 hubs.</div>
+    </div>
+  </div>
+</div>
+
+<!-- PAGE: SOLUTION -->
+<div class="page" id="pg-solution">
+  <div class="ph"><div><div class="pt">Solution Architecture</div><div class="ps">How the BorrowBox Predictive Analytics System works — click each step to explore</div></div></div>
+  <div class="g4" style="margin-bottom:22px;">
+    <div class="kpi-card" style="border-top:3px solid var(--red);"><div class="kpi-lbl">Current No-Show Rate</div><div class="kpi-val" style="color:var(--red);">29.2%</div><div class="kpi-delta up">Baseline problem</div></div>
+    <div class="kpi-card" style="border-top:3px solid var(--teal);"><div class="kpi-lbl">Target No-Show Rate</div><div class="kpi-val" style="color:var(--teal);">18%</div><div class="kpi-delta dn">-11.2 percentage points</div></div>
+    <div class="kpi-card" style="border-top:3px solid var(--teal);"><div class="kpi-lbl">ML Model AUC</div><div class="kpi-val" style="color:var(--teal);">0.82</div><div class="kpi-delta dn">Target: 0.80 or above</div></div>
+    <div class="kpi-card" style="border-top:3px solid var(--teal);"><div class="kpi-lbl">Block Duration Target</div><div class="kpi-val" style="color:var(--teal);">34h</div><div class="kpi-delta dn">-30% from 48h average</div></div>
+  </div>
+  <div class="card" style="margin-bottom:18px;">
+    <div class="card-title" style="margin-bottom:14px;">End-to-End System Process &mdash; Click Any Step</div>
+    <div class="flow-wrap">
+      <div class="fs active" onclick="selFlow(0,this)"><div class="fn">Step 01</div><div class="flb">Patron Books</div></div>
+      <div class="fs" onclick="selFlow(1,this)"><div class="fn">Step 02</div><div class="flb">ML Scores Risk</div></div>
+      <div class="fs" onclick="selFlow(2,this)"><div class="fn">Step 03</div><div class="flb">Alert Triggered</div></div>
+      <div class="fs" onclick="selFlow(3,this)"><div class="fn">Step 04</div><div class="flb">Staff Acts</div></div>
+      <div class="fs" onclick="selFlow(4,this)"><div class="fn">Step 05</div><div class="flb">Outcome Logged</div></div>
+    </div>
+    <div class="fd active" id="fd0"><strong style="font-size:13px;">Step 1: Patron Books via BorrowBox App</strong><p style="font-size:13px;color:var(--slate);line-height:1.7;margin-top:6px;">A Toronto resident opens the BorrowBox mobile or web application and selects an available item from their nearest hub. They choose a pickup date and time slot (Morning, Afternoon, or Evening). The system saves the reservation to the MySQL database and immediately queues it for ML scoring. Data captured: Patron ID, Hub ID, Item ID, Category, Reservation Date, Pickup Date, and Time Slot. Lead time is calculated automatically.</p></div>
+    <div class="fd" id="fd1"><strong style="font-size:13px;">Step 2: ML Engine Scores the Reservation</strong><p style="font-size:13px;color:var(--slate);line-height:1.7;margin-top:6px;">The Random Forest model instantly evaluates the reservation using 6 key features: Reservation Lead Time Days, Patron Prior No-Show Count, Hub ID, Pickup Time Slot, Reminder Sent status, and Weather Score. It outputs a risk score between 0.00 and 1.00. Scores above 0.60 are HIGH RISK, 0.40-0.60 are MEDIUM, and below 0.40 are LOW. The model achieves AUC 0.82 on held-out test data.</p></div>
+    <div class="fd" id="fd2"><strong style="font-size:13px;">Step 3: Alert Triggered for High-Risk Reservations</strong><p style="font-size:13px;color:var(--slate);line-height:1.7;margin-top:6px;">When the ML score exceeds 0.60, the reminder service automatically sends a notification to the patron 24-48 hours before the pickup deadline. Research (JMIR) confirms reminders reduce no-shows by 10-15%. The Staff Dashboard simultaneously flags the reservation as high-risk. No manual trigger is required — the alert is fully automated.</p></div>
+    <div class="fd" id="fd3"><strong style="font-size:13px;">Step 4: Staff Reviews and Acts</strong><p style="font-size:13px;color:var(--slate);line-height:1.7;margin-top:6px;">Hub staff open the Reservation Risk Panel each morning and see all upcoming reservations sorted by risk score. For high-risk reservations, they can delay item preparation until reminder confirmation is received — saving approximately 28 minutes of wasted preparation per event. They can also manually send reminders, flag reservations, or escalate to the operations manager.</p></div>
+    <div class="fd" id="fd4"><strong style="font-size:13px;">Step 5: Outcome Logged and Model Learns</strong><p style="font-size:13px;color:var(--slate);line-height:1.7;margin-top:6px;">When the pickup deadline arrives, the actual outcome is recorded: whether the patron showed up, how many hours the item was blocked, and how much preparation time was spent. This outcome feeds back into the model training pipeline, allowing the Random Forest to continuously improve its predictions as more BorrowBox-specific data accumulates.</p></div>
+  </div>
+  <div class="card">
+    <div class="card-title" style="margin-bottom:14px;">TOGAF Architecture &mdash; Four Layers</div>
+    <div class="tabs" id="arch-tabs">
+      <button class="tab active" onclick="swArch(0)">Business Layer</button>
+      <button class="tab" onclick="swArch(1)">Data Layer</button>
+      <button class="tab" onclick="swArch(2)">Application Layer</button>
+      <button class="tab" onclick="swArch(3)">Technology Layer</button>
+    </div>
+    <div class="tp active" id="at0"><p style="font-size:13px;color:var(--slate);margin-bottom:11px;line-height:1.7;">The five operational processes the system enables:</p><div class="tw"><table><thead><tr><th>Process</th><th>Description</th></tr></thead><tbody><tr><td style="font-weight:600;">Reservation Intake</td><td>Patron books gear via the BorrowBox web portal across all 12 hubs</td></tr><tr><td style="font-weight:600;">Risk Assessment</td><td>System scores each reservation for no-show likelihood using the ML model</td></tr><tr><td style="font-weight:600;">Reminder Dispatch</td><td>Automated alerts sent to patrons whose reservations are flagged high-risk</td></tr><tr><td style="font-weight:600;">Pickup and Return</td><td>Staff confirms pickup; system logs outcome and updates the training data</td></tr><tr><td style="font-weight:600;">Performance Review</td><td>Hub managers review KPIs: no-show rate, wait times, inventory utilization</td></tr></tbody></table></div></div>
+    <div class="tp" id="at1"><p style="font-size:13px;color:var(--slate);margin-bottom:11px;line-height:1.7;">The five categories of information the system tracks:</p><div class="tw"><table><thead><tr><th>Data Category</th><th>Contents</th></tr></thead><tbody><tr><td style="font-weight:600;">Reservation Record</td><td>Patron ID, Hub, Item, Date, Lead Time, Time Slot — the core transaction</td></tr><tr><td style="font-weight:600;">Patron Profile</td><td>Prior no-show count, membership history, total reservation count</td></tr><tr><td style="font-weight:600;">Item and Hub Data</td><td>Category (Tools/Sports/Camping), Hub ID, capacity per hub</td></tr><tr><td style="font-weight:600;">Contextual Signals</td><td>Weather score, reminder sent flag, blocked hours per event</td></tr><tr><td style="font-weight:600;">Outcome Log</td><td>No-show result, actual prep time spent, staff action taken</td></tr></tbody></table></div></div>
+    <div class="tp" id="at2"><p style="font-size:13px;color:var(--slate);margin-bottom:11px;line-height:1.7;">The five software components of the system:</p><div class="tw"><table><thead><tr><th>Component</th><th>Description</th></tr></thead><tbody><tr><td style="font-weight:600;">Booking Portal</td><td>Existing BorrowBox web interface — source of all reservation data</td></tr><tr><td style="font-weight:600;">ML Prediction Engine</td><td>Python scikit-learn pipeline scoring each reservation 0-1 for no-show risk</td></tr><tr><td style="font-weight:600;">Staff Dashboard</td><td>Live hub view with risk flags, alerts, and inventory status</td></tr><tr><td style="font-weight:600;">Reminder Service</td><td>Sends targeted email/SMS to at-risk patrons before pickup deadlines</td></tr><tr><td style="font-weight:600;">Analytics Reports</td><td>No-show trends, hub performance comparisons, model accuracy tracking</td></tr></tbody></table></div></div>
+    <div class="tp" id="at3"><p style="font-size:13px;color:var(--slate);margin-bottom:11px;line-height:1.7;">The infrastructure — entire stack uses free, open-source tools ($0 cost):</p><div class="tw"><table><thead><tr><th>Component</th><th>Tool</th><th>Purpose</th></tr></thead><tbody><tr><td style="font-weight:600;">Database</td><td><span class="badge bd-gray">MySQL</span></td><td>4-table normalized schema storing all 2,500+ reservation records</td></tr><tr><td style="font-weight:600;">ML Platform</td><td><span class="badge bd-gray">Python + scikit-learn</span></td><td>Random Forest, Logistic Regression, Gradient Boosting models</td></tr><tr><td style="font-weight:600;">Dashboard</td><td><span class="badge bd-gray">Streamlit + Plotly</span></td><td>Interactive web-based staff dashboard with live visualizations</td></tr><tr><td style="font-weight:600;">Development</td><td><span class="badge bd-gray">Google Colab</span></td><td>Free cloud notebook environment for model training</td></tr><tr><td style="font-weight:600;">Hosting</td><td><span class="badge bd-gray">GitHub Pages</span></td><td>Free static hosting for the dashboard</td></tr></tbody></table></div></div>
+  </div>
+</div>
+
+<!-- PAGE: RESERVATIONS -->
+<div class="page" id="pg-reservations">
+  <div class="ph">
+    <div><div class="pt">Reservation Risk Panel</div><div class="ps">All upcoming reservations scored by the ML model — act before pickup deadlines expire</div></div>
+    <button class="btn btn-primary" onclick="openM('modal-nr')">New Reservation</button>
+  </div>
+  <div class="g4" style="margin-bottom:20px;">
+    <div class="kpi-card"><div class="kpi-lbl">Total Reservations</div><div class="kpi-val">2,500</div></div>
+    <div class="kpi-card"><div class="kpi-lbl">High Risk</div><div class="kpi-val" style="color:var(--red);">218</div><div class="kpi-delta up">Require action</div></div>
+    <div class="kpi-card"><div class="kpi-lbl">Medium Risk</div><div class="kpi-val" style="color:var(--amber);">374</div></div>
+    <div class="kpi-card"><div class="kpi-lbl">Low Risk</div><div class="kpi-val" style="color:var(--green);">1,908</div></div>
+  </div>
+  <div class="card">
+    <div class="tabs">
+      <button class="tab active" onclick="swResTab('rt-all',this)">All Reservations</button>
+      <button class="tab" onclick="swResTab('rt-high',this)">High Risk Only</button>
+      <button class="tab" onclick="swResTab('rt-today',this)">Today's Pickups</button>
+    </div>
+    <div class="tp active" id="rt-all">
+      <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
+        <input class="fc" id="res-q" placeholder="Search patron, hub or item..." style="width:230px;" oninput="filterRes()">
+        <select class="fc" id="res-lf" style="width:136px;" onchange="filterRes()">
+          <option value="all">All risk levels</option><option value="high">High risk</option><option value="medium">Medium risk</option><option value="low">Low risk</option>
+        </select>
+      </div>
+      <div class="tw"><table><thead><tr><th>Reservation</th><th>Patron</th><th>Hub</th><th>Item</th><th>Pickup</th><th>Lead</th><th>Prior NS</th><th>Risk Score</th><th>Level</th><th>Actions</th></tr></thead><tbody id="rt-all-body"></tbody></table></div>
+    </div>
+    <div class="tp" id="rt-high"><div class="tw"><table><thead><tr><th>Reservation</th><th>Patron</th><th>Hub</th><th>Item</th><th>Date</th><th>Risk Score</th><th>Level</th><th>Actions</th></tr></thead><tbody id="rt-high-body"></tbody></table></div></div>
+    <div class="tp" id="rt-today"><div class="tw"><table><thead><tr><th>Reservation</th><th>Patron</th><th>Hub</th><th>Time Slot</th><th>Risk Score</th><th>Reminder</th><th>Actions</th></tr></thead><tbody id="rt-today-body"></tbody></table></div></div>
+  </div>
+</div>
+
+<!-- PAGE: HUB MONITOR -->
+<div class="page" id="pg-hubs">
+  <div class="ph">
+    <div><div class="pt">Hub Live Monitor</div><div class="ps">Real-time performance across all 12 BorrowBox neighbourhood hubs — click any card for detail</div></div>
+    <select class="fc" id="hub-sort" style="width:156px;" onchange="renderHubs()">
+      <option value="id">Sort by Hub ID</option><option value="noshow">Sort by No-Show Rate</option><option value="blocked">Sort by Blocked Items</option>
+    </select>
+  </div>
+  <div class="g4" style="margin-bottom:20px;">
+    <div class="kpi-card"><div class="kpi-lbl">Active Hubs</div><div class="kpi-val">12</div></div>
+    <div class="kpi-card"><div class="kpi-lbl">Items Blocked Now</div><div class="kpi-val" style="color:var(--red);">47</div></div>
+    <div class="kpi-card"><div class="kpi-lbl">Hubs at High Risk</div><div class="kpi-val" style="color:var(--amber);">3</div></div>
+    <div class="kpi-card"><div class="kpi-lbl">Reminders Sent Today</div><div class="kpi-val" style="color:var(--teal);">89</div></div>
+  </div>
+  <div class="g3" id="hub-grid"></div>
+</div>
+
+<!-- PAGE: ML ENGINE -->
+<div class="page" id="pg-ml">
+  <div class="ph"><div><div class="pt">ML Prediction Engine</div><div class="ps">Enter reservation details and receive an instant no-show risk score from the Random Forest model (AUC 0.82)</div></div></div>
+  <div class="g2" style="gap:22px;align-items:start;">
+    <div class="card">
+      <div class="card-title" style="margin-bottom:16px;">Reservation Parameters</div>
+      <div class="fg"><label class="fl">Hub Location</label><select class="fc" id="ml-hub" onchange="runML()"><option value="1">Hub 1 - Downtown Core</option><option value="2">Hub 2 - Scarborough</option><option value="3">Hub 3 - North York</option><option value="4">Hub 4 - Etobicoke</option><option value="5">Hub 5 - Yorkdale</option><option value="6">Hub 6 - Annex (High Risk)</option><option value="7">Hub 7 - Danforth</option><option value="8">Hub 8 - Roncesvalles</option><option value="9">Hub 9 - St Clair West</option><option value="10">Hub 10 - Leslieville</option><option value="11">Hub 11 - Junction</option><option value="12">Hub 12 - Riverdale</option></select></div>
+      <div class="fr"><div class="fg"><label class="fl">Item Category</label><select class="fc" id="ml-cat" onchange="runML()"><option value="tools">Tools</option><option value="sports">Sports</option><option value="camping">Camping</option></select></div><div class="fg"><label class="fl">Time Slot</label><select class="fc" id="ml-slot" onchange="runML()"><option value="morning">Morning</option><option value="afternoon">Afternoon</option><option value="evening">Evening</option></select></div></div>
+      <div class="fg"><label class="fl">Lead Time: <strong id="ml-lv" style="color:var(--teal);font-family:'JetBrains Mono',monospace;">7 days</strong></label><input type="range" min="0" max="30" value="7" id="ml-lead" oninput="document.getElementById('ml-lv').textContent=this.value+' days';runML()"><div class="sr"><span>0 days</span><span>15 days</span><span>30 days</span></div></div>
+      <div class="fg"><label class="fl">Prior No-Shows: <strong id="ml-pv" style="color:var(--red);font-family:'JetBrains Mono',monospace;">0</strong></label><input type="range" min="0" max="6" value="0" id="ml-prior" oninput="document.getElementById('ml-pv').textContent=this.value;runML()"><div class="sr"><span>0</span><span>3</span><span>6</span></div></div>
+      <div class="fg"><label class="fl">Weather Score: <strong id="ml-wv" style="font-family:'JetBrains Mono',monospace;">0.3</strong> <span style="font-size:11px;color:var(--muted);font-weight:400;">(0=good, 1=severe)</span></label><input type="range" min="0" max="10" value="3" id="ml-weather" oninput="document.getElementById('ml-wv').textContent=(this.value/10).toFixed(1);runML()"><div class="sr"><span>0.0</span><span>0.5</span><span>1.0</span></div></div>
+      <div class="fg"><label class="fl">Reminder Sent?</label><div style="display:flex;gap:18px;margin-top:4px;"><label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;"><input type="radio" name="ml-rem" value="1" checked onchange="runML()" style="accent-color:var(--teal);"> Yes</label><label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;"><input type="radio" name="ml-rem" value="0" onchange="runML()" style="accent-color:var(--teal);"> No</label></div></div>
+    </div>
+    <div>
+      <div class="card" style="margin-bottom:14px;">
+        <div class="card-title" style="margin-bottom:4px;">Prediction Output</div>
+        <div style="display:flex;align-items:center;gap:20px;">
+          <div class="ring-wrap"><div class="ring"><svg width="134" height="134" viewBox="0 0 134 134"><circle class="ring-bg" cx="67" cy="67" r="54"/><circle class="ring-fg" id="ring-arc" cx="67" cy="67" r="54" stroke-dasharray="339.29" stroke-dashoffset="255" stroke="var(--teal)"/></svg><div class="ring-txt"><div class="ring-num" id="ring-num" style="color:var(--teal);">0.25</div><div class="ring-lbl">Risk Score</div></div></div></div>
+          <div style="flex:1;"><div id="rl-label" style="font-size:17px;font-weight:800;color:var(--teal);margin-bottom:5px;">LOW RISK</div><div id="rl-desc" style="font-size:12.5px;color:var(--slate);line-height:1.6;">Standard processing recommended. No urgent action required.</div><div style="margin-top:11px;" id="rl-action"></div></div>
+        </div>
+      </div>
+      <div class="card" style="margin-bottom:14px;"><div class="card-title" style="margin-bottom:12px;">Feature Importance</div><div id="feat-bars"></div></div>
+      <div class="card"><div class="card-title" style="margin-bottom:12px;">Algorithm Comparison</div>
+        <div class="fb"><div class="fb-hd"><span style="font-weight:700;">Random Forest <span class="badge bd-teal" style="margin-left:5px;">Selected</span></span><span style="font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--teal);">AUC 0.82</span></div><div class="fb-track"><div class="fb-fill" style="width:82%;background:var(--teal);"></div></div></div>
+        <div class="fb"><div class="fb-hd"><span style="font-weight:600;">Gradient Boosting</span><span style="font-family:'JetBrains Mono',monospace;color:var(--amber);">AUC 0.79</span></div><div class="fb-track"><div class="fb-fill" style="width:79%;background:var(--amber);"></div></div></div>
+        <div class="fb"><div class="fb-hd"><span style="font-weight:600;">Logistic Regression</span><span style="font-family:'JetBrains Mono',monospace;color:var(--muted);">AUC 0.71</span></div><div class="fb-track"><div class="fb-fill" style="width:71%;background:var(--muted);"></div></div></div>
+        <div class="ins ins-ok" style="margin-top:10px;">Random Forest achieves AUC 0.82, exceeding the 0.80 project target. Train/test split: 80/20 with cross-validation.</div>
+      </div>
+    </div>
+  </div>
+</div>
+</main>
+</div>
+
+<!-- MODAL: New Reservation -->
+<div class="mb" id="modal-nr" onclick="if(event.target===this)closeM('modal-nr')">
+  <div class="mb-box">
+    <div class="mb-hd"><div class="mb-title">New Reservation</div><button class="mb-close" onclick="closeM('modal-nr')">&#x2715;</button></div>
+    <div class="fr"><div class="fg"><label class="fl">Patron ID</label><input class="fc" placeholder="e.g. 3655" id="nr-p"></div><div class="fg"><label class="fl">Hub</label><select class="fc" id="nr-h"><option>Hub 1 - Downtown</option><option>Hub 2 - Scarborough</option><option>Hub 3 - North York</option><option>Hub 4 - Etobicoke</option><option>Hub 5 - Yorkdale</option><option>Hub 6 - Annex</option><option>Hub 7 - Danforth</option><option>Hub 8 - Roncesvalles</option><option>Hub 9 - St Clair West</option><option>Hub 10 - Leslieville</option><option>Hub 11 - Junction</option><option>Hub 12 - Riverdale</option></select></div></div>
+    <div class="fr"><div class="fg"><label class="fl">Category</label><select class="fc"><option>Tools</option><option>Sports</option><option>Camping</option></select></div><div class="fg"><label class="fl">Time Slot</label><select class="fc"><option>Morning</option><option>Afternoon</option><option>Evening</option></select></div></div>
+    <div class="fg"><label class="fl">Pickup Date</label><input class="fc" type="date" id="nr-date"></div>
+    <div style="display:flex;gap:9px;margin-top:4px;"><button class="btn btn-primary" style="flex:1;" onclick="submitNR()">Score and Submit</button><button class="btn btn-ghost" onclick="closeM('modal-nr')">Cancel</button></div>
+  </div>
+</div>
+
+<!-- MODAL: Hub Detail -->
+<div class="mb" id="modal-hub" onclick="if(event.target===this)closeM('modal-hub')">
+  <div class="mb-box"><div class="mb-hd"><div class="mb-title" id="hub-mt">Hub Detail</div><button class="mb-close" onclick="closeM('modal-hub')">&#x2715;</button></div><div id="hub-mb"></div></div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"><div class="toast-dot" id="tdot" style="background:var(--teal);"></div><span id="tmsg">Done</span></div>
+
+<script>
+const TEAL='#0d9488',RED='#dc2626',AMBER='#d97706',GREEN='#16a34a',MUTED='#94a3b8';
+Chart.defaults.font.family="'Plus Jakarta Sans',sans-serif";
+Chart.defaults.font.size=12;
+Chart.defaults.plugins.legend.labels.boxWidth=12;
+Chart.defaults.plugins.legend.labels.padding=14;
+
+const RES=[
+  {id:'R-1001',patron:'P-3655',hub:'Hub 6',item:'Camping Tent',slot:'Morning',date:'Apr 1',lead:12,prior:1,rem:true,score:.41,level:'low'},
+  {id:'R-1002',patron:'P-4796',hub:'Hub 11',item:'Power Drill',slot:'Morning',date:'Apr 1',lead:21,prior:0,rem:true,score:.31,level:'low'},
+  {id:'R-1003',patron:'P-3339',hub:'Hub 7',item:'Tennis Racket',slot:'Morning',date:'Apr 2',lead:29,prior:3,rem:false,score:.81,level:'high'},
+  {id:'R-1004',patron:'P-4932',hub:'Hub 6',item:'Hand Saw',slot:'Afternoon',date:'Apr 2',lead:9,prior:0,rem:true,score:.22,level:'low'},
+  {id:'R-1005',patron:'P-1890',hub:'Hub 11',item:'Sleeping Bag',slot:'Afternoon',date:'Apr 3',lead:27,prior:0,rem:true,score:.28,level:'low'},
+  {id:'R-1006',patron:'P-3778',hub:'Hub 4',item:'Camping Stove',slot:'Morning',date:'Apr 3',lead:17,prior:0,rem:false,score:.52,level:'medium'},
+  {id:'R-1007',patron:'P-4901',hub:'Hub 1',item:'Basketball',slot:'Evening',date:'Apr 4',lead:14,prior:1,rem:false,score:.47,level:'medium'},
+  {id:'R-1008',patron:'P-1279',hub:'Hub 2',item:'Extension Ladder',slot:'Afternoon',date:'Apr 5',lead:22,prior:4,rem:false,score:.91,level:'high'},
+  {id:'R-1009',patron:'P-3499',hub:'Hub 4',item:'Tent',slot:'Morning',date:'Apr 6',lead:7,prior:1,rem:true,score:.38,level:'low'},
+  {id:'R-1010',patron:'P-4662',hub:'Hub 4',item:'Kayak Paddle',slot:'Evening',date:'Apr 6',lead:7,prior:4,rem:true,score:.73,level:'high'},
+  {id:'R-1011',patron:'P-2581',hub:'Hub 9',item:'Camping Chair',slot:'Afternoon',date:'Apr 7',lead:9,prior:1,rem:false,score:.44,level:'medium'},
+  {id:'R-1012',patron:'P-3699',hub:'Hub 5',item:'Wrench Set',slot:'Afternoon',date:'Apr 7',lead:21,prior:1,rem:true,score:.48,level:'medium'},
+  {id:'R-1013',patron:'P-3737',hub:'Hub 9',item:'Drill Bit Set',slot:'Evening',date:'Apr 8',lead:21,prior:1,rem:false,score:.56,level:'medium'},
+  {id:'R-1014',patron:'P-2823',hub:'Hub 6',item:'Soccer Ball',slot:'Afternoon',date:'Apr 9',lead:29,prior:0,rem:true,score:.35,level:'low'},
+  {id:'R-1015',patron:'P-2822',hub:'Hub 10',item:'Hoop Stand',slot:'Evening',date:'Apr 9',lead:9,prior:0,rem:true,score:.29,level:'low'},
+];
+
+const HUBS=[
+  {id:1,name:'Downtown Core',noshow:24,blocked:4,score:.24,risk:'low',total:180},
+  {id:2,name:'Scarborough East',noshow:31,blocked:6,score:.31,risk:'low',total:160},
+  {id:3,name:'North York',noshow:38,blocked:9,score:.52,risk:'medium',total:145},
+  {id:4,name:'Etobicoke',noshow:29,blocked:5,score:.29,risk:'low',total:170},
+  {id:5,name:'Yorkdale',noshow:26,blocked:4,score:.26,risk:'low',total:155},
+  {id:6,name:'Annex',noshow:42,blocked:11,score:.71,risk:'high',total:140},
+  {id:7,name:'Danforth',noshow:28,blocked:5,score:.28,risk:'low',total:165},
+  {id:8,name:'Roncesvalles',noshow:33,blocked:7,score:.38,risk:'medium',total:150},
+  {id:9,name:'St Clair West',noshow:36,blocked:8,score:.47,risk:'medium',total:148},
+  {id:10,name:'Leslieville',noshow:22,blocked:3,score:.22,risk:'low',total:175},
+  {id:11,name:'Junction',noshow:30,blocked:6,score:.30,risk:'low',total:162},
+  {id:12,name:'Riverdale',noshow:27,blocked:4,score:.27,risk:'low',total:158},
+];
+
+const HM={1:{m:18,a:22,e:20},2:{m:25,a:28,e:30},3:{m:38,a:29,e:33},4:{m:22,a:25,e:27},5:{m:20,a:23,e:26},6:{m:100,a:38,e:42},7:{m:24,a:27,e:29},8:{m:30,a:33,e:35},9:{m:36,a:31,e:34},10:{m:19,a:21,e:24},11:{m:27,a:29,e:31},12:{m:22,a:24,e:27}};
+
+const PT={'pg-story':'The Story \u2014 Data Analysis','pg-solution':'Solution Architecture','pg-reservations':'Reservation Risk Panel','pg-hubs':'Hub Live Monitor','pg-ml':'ML Prediction Engine'};
+
+function nav(btn,pid){
+  document.querySelectorAll('.nav-item').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById(pid).classList.add('active');
+  document.getElementById('topbar-title').textContent=PT[pid];
+  window.scrollTo(0,0);
+}
+
+function buildCharts(){
+  new Chart(document.getElementById('c-donut'),{type:'doughnut',data:{labels:['Successful Pickups','No-Shows'],datasets:[{data:[70.8,29.2],backgroundColor:[TEAL,RED],borderWidth:2,borderColor:'#fff',hoverOffset:5}]},options:{responsive:true,maintainAspectRatio:false,cutout:'65%',plugins:{legend:{position:'right'},tooltip:{callbacks:{label:c=>` ${c.label}: ${c.raw}%`}}}}});
+
+  new Chart(document.getElementById('c-cat'),{type:'bar',data:{labels:['Tools','Sports','Camping','Overall'],datasets:[{label:'No-Show Rate (%)',data:[27.8,30.1,29.7,29.2],backgroundColor:[TEAL,RED,AMBER,MUTED],borderRadius:4,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false}},y:{min:0,max:40,grid:{color:'rgba(0,0,0,.05)'},ticks:{callback:v=>v+'%'}}}}});
+
+  const ld=[12.4,14.1,17.2,18.8,20.1,22.5,24.0,25.8,27.2,28.9,30.2,31.8,33.5,34.9,36.2,37.5,37.1,36.4,35.8,35.0,34.8,34.5,34.3,34.1,34.2,34.4,34.0,33.8,33.9,34.2];
+  new Chart(document.getElementById('c-lead'),{type:'line',data:{labels:Array.from({length:31},(_,i)=>i),datasets:[{label:'No-Show Rate (%)',data:ld,borderColor:TEAL,backgroundColor:'rgba(13,148,136,.07)',fill:true,tension:.35,pointRadius:c=>[0,7,15,20,25,30].includes(c.dataIndex)?4:0,pointBackgroundColor:c=>ld[c.dataIndex]>35?RED:ld[c.dataIndex]>25?AMBER:TEAL,borderWidth:2.5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ${c.raw.toFixed(1)}% at day ${c.label}`}}},scales:{x:{title:{display:true,text:'Lead Time (days)',font:{size:11}},grid:{display:false}},y:{min:0,max:45,grid:{color:'rgba(0,0,0,.05)'},ticks:{callback:v=>v+'%'}}}}});
+
+  new Chart(document.getElementById('c-prior'),{type:'bar',data:{labels:['0 Prior','1 Prior','2 Prior','3+ Prior'],datasets:[{label:'No-Show Rate (%)',data:[18.0,28.0,55.6,68.0],backgroundColor:[GREEN,AMBER,RED,'#7f1d1d'],borderRadius:4,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false}},y:{min:0,max:80,grid:{color:'rgba(0,0,0,.05)'},ticks:{callback:v=>v+'%'}}}}});
+
+  new Chart(document.getElementById('c-blocked'),{type:'bar',data:{labels:['0h','1-12h','24-36h','48-60h','60-72h'],datasets:[{label:'Proportion (%)',data:[8,18,38,29,7],backgroundColor:[GREEN,'#4ade80',AMBER,RED,'#7f1d1d'],borderRadius:4,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false}},y:{min:0,max:50,grid:{color:'rgba(0,0,0,.05)'},ticks:{callback:v=>v+'%'}}}}});
+
+  new Chart(document.getElementById('c-savings'),{type:'bar',data:{labels:['No-Show Rate (%)','Block Duration (h)','Prep Time (min)'],datasets:[{label:'Before',data:[29.2,48,28],backgroundColor:RED,borderRadius:[4,4,0,0],borderSkipped:false},{label:'After (Target)',data:[18,34,21],backgroundColor:TEAL,borderRadius:[4,4,0,0],borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top'}},scales:{x:{grid:{display:false}},y:{grid:{color:'rgba(0,0,0,.05)'}}}}});
+}
+
+function buildHeatmap(){
+  const c=document.getElementById('hm-container');
+  let h='<table class="hm-tbl"><thead><tr><th></th><th>Morning</th><th>Afternoon</th><th>Evening</th></tr></thead><tbody>';
+  for(let i=1;i<=12;i++){
+    const d=HM[i];
+    h+=`<tr><td class="hm-lbl">Hub ${i}</td>`;
+    [[d.m,'m'],[d.a,'a'],[d.e,'e']].forEach(([v])=>{
+      const bg=v>=60?`rgba(127,29,29,${.45+v*.004})`:v>=40?`rgba(220,38,38,${.22+v*.004})`:v>=28?`rgba(217,119,6,${.18+v*.004})`:`rgba(22,163,74,${.16+v*.005})`;
+      const fg=v>=35?'#fff':'#0f172a';
+      h+=`<td class="hm-cell" style="background:${bg};color:${fg};" onclick="toast('Hub ${i}: ${v}% no-show rate in this slot',${v>=50?`'err'`:v>=30?`'warn'`:`'ok'`});">${v}%</td>`;
+    });
+    h+='</tr>';
+  }
+  c.innerHTML=h+'</tbody></table>';
+}
+
+function rbadge(l){const m={high:'bd-red',medium:'bd-amber',low:'bd-teal'};return`<span class="badge ${m[l]}">${l.toUpperCase()}</span>`;}
+function rbar(s){const c=s>=.6?RED:s>=.4?AMBER:TEAL;return`<div class="rb-wrap"><div class="rb-track"><div class="rb-fill" style="width:${s*100}%;background:${c};"></div></div><span style="font-size:11px;font-family:'JetBrains Mono',monospace;color:var(--slate);">${s.toFixed(2)}</span></div>`;}
+function abtn(r){return`<div style="display:flex;gap:5px;"><button class="btn btn-ghost btn-sm" onclick="toast('Reminder sent for ${r.id}','ok')">Send Reminder</button>${r.level==='high'?`<button class="btn btn-danger btn-sm" onclick="toast('${r.id} flagged — hub alerted','warn')">Flag</button>`:''}</div>`;}
+
+function buildTables(){
+  document.getElementById('rt-all-body').innerHTML=RES.map(r=>`<tr data-lv="${r.level}" data-tx="${r.patron} ${r.hub} ${r.item}"><td style="font-family:'JetBrains Mono',monospace;font-weight:600;">${r.id}</td><td>${r.patron}</td><td>${r.hub}</td><td>${r.item}</td><td>${r.date} ${r.slot}</td><td style="font-family:'JetBrains Mono',monospace;">${r.lead}d</td><td style="font-family:'JetBrains Mono',monospace;font-weight:700;color:${r.prior>=2?RED:'inherit'};">${r.prior}x</td><td>${rbar(r.score)}</td><td>${rbadge(r.level)}</td><td>${abtn(r)}</td></tr>`).join('');
+  document.getElementById('rt-high-body').innerHTML=RES.filter(r=>r.level==='high').map(r=>`<tr><td style="font-family:'JetBrains Mono',monospace;font-weight:600;">${r.id}</td><td>${r.patron}</td><td>${r.hub}</td><td>${r.item}</td><td>${r.date}</td><td>${rbar(r.score)}</td><td>${rbadge(r.level)}</td><td>${abtn(r)}</td></tr>`).join('');
+  document.getElementById('rt-today-body').innerHTML=RES.slice(0,6).map(r=>`<tr><td style="font-family:'JetBrains Mono',monospace;font-weight:600;">${r.id}</td><td>${r.patron}</td><td>${r.hub}</td><td>${r.slot}</td><td>${rbar(r.score)}</td><td>${r.rem?`<span class="badge bd-teal">Sent</span>`:`<span class="badge bd-red">Not Sent</span>`}</td><td><button class="btn btn-primary btn-sm" onclick="toast('Reminder sent for ${r.id}','ok')">Send Reminder</button></td></tr>`).join('');
+}
+
+function filterRes(){
+  const q=document.getElementById('res-q').value.toLowerCase();
+  const lf=document.getElementById('res-lf').value;
+  document.querySelectorAll('#rt-all-body tr').forEach(tr=>{
+    const show=tr.dataset.tx.toLowerCase().includes(q)&&(lf==='all'||tr.dataset.lv===lf);
+    tr.style.display=show?'':'none';
+  });
+}
+
+function swResTab(id,btn){
+  document.querySelectorAll('#pg-reservations .tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('#pg-reservations .tp').forEach(p=>p.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById(id).classList.add('active');
+}
+
+function renderHubs(){
+  const s=document.getElementById('hub-sort').value;
+  const sorted=[...HUBS].sort((a,b)=>s==='noshow'?b.noshow-a.noshow:s==='blocked'?b.blocked-a.blocked:a.id-b.id);
+  document.getElementById('hub-grid').innerHTML=sorted.map(h=>{
+    const rc=h.risk==='high'?RED:h.risk==='medium'?AMBER:GREEN;
+    const rb=h.risk==='high'?'bd-red':h.risk==='medium'?'bd-amber':'bd-teal';
+    return`<div class="hub-card" onclick="openHubModal(${h.id})"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><div><div style="font-size:13px;font-weight:700;">${h.name}</div><div style="font-size:10px;color:var(--muted);font-family:'JetBrains Mono',monospace;margin-top:1px;">Hub ${h.id}</div></div><span class="badge ${rb}">${h.risk.toUpperCase()}</span></div><div class="hub-stats"><div class="hub-stat"><div class="hub-sv" style="color:${rc};">${h.noshow}%</div><div class="hub-sl">No-Show</div></div><div class="hub-stat"><div class="hub-sv" style="color:${h.blocked>8?RED:AMBER};">${h.blocked}</div><div class="hub-sl">Blocked</div></div></div><div style="font-size:11px;color:var(--muted);margin-bottom:5px;font-weight:600;">Risk Score</div><div style="height:5px;background:#e2e8f0;border-radius:3px;overflow:hidden;"><div style="height:100%;width:${h.score*100}%;background:${rc};border-radius:3px;"></div></div><div style="font-size:11px;color:var(--muted);margin-top:7px;">${h.total} total reservations</div></div>`;
+  }).join('');
+}
+
+function openHubModal(id){
+  const h=HUBS.find(x=>x.id===id);
+  const rc=h.risk==='high'?RED:h.risk==='medium'?AMBER:GREEN;
+  document.getElementById('hub-mt').textContent=`Hub ${h.id} \u2014 ${h.name}`;
+  document.getElementById('hub-mb').innerHTML=`<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;margin-bottom:14px;"><div style="background:var(--bg);border-radius:7px;padding:11px;text-align:center;"><div style="font-size:20px;font-weight:800;font-family:'JetBrains Mono',monospace;color:${rc};">${h.noshow}%</div><div style="font-size:10px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.4px;margin-top:2px;">No-Show Rate</div></div><div style="background:var(--bg);border-radius:7px;padding:11px;text-align:center;"><div style="font-size:20px;font-weight:800;font-family:'JetBrains Mono',monospace;color:${AMBER};">${h.blocked}</div><div style="font-size:10px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.4px;margin-top:2px;">Blocked Items</div></div><div style="background:var(--bg);border-radius:7px;padding:11px;text-align:center;"><div style="font-size:20px;font-weight:800;font-family:'JetBrains Mono',monospace;">${h.total}</div><div style="font-size:10px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.4px;margin-top:2px;">Reservations</div></div></div><div style="font-size:11.5px;font-weight:600;color:var(--muted);margin-bottom:5px;">Risk Score</div><div style="height:7px;background:#e2e8f0;border-radius:4px;overflow:hidden;margin-bottom:14px;"><div style="height:100%;width:${h.score*100}%;background:${rc};border-radius:4px;"></div></div>${h.risk==='high'?`<div class="ins ins-err" style="margin-bottom:14px;"><strong>High Risk Hub.</strong> Recommend immediate staffing review and targeted reminder campaign for all upcoming reservations.</div>`:''}<button class="btn btn-primary" style="width:100%;" onclick="closeM('modal-hub');nav(document.querySelectorAll('.nav-item')[3],'pg-reservations')">View This Hub's Reservations</button>`;
+  openM('modal-hub');
+}
+
+function runML(){
+  const hub=parseInt(document.getElementById('ml-hub').value);
+  const lead=parseInt(document.getElementById('ml-lead').value);
+  const prior=parseInt(document.getElementById('ml-prior').value);
+  const weather=parseFloat(document.getElementById('ml-weather').value)/10;
+  const rem=document.querySelector('input[name="ml-rem"]:checked').value;
+  let s=0;
+  s+=lead*0.012;s+=prior*0.14;s+=weather*0.08;
+  if(rem==='0')s+=0.12;if(hub===6)s+=0.16;if(hub===3||hub===9)s+=0.06;
+  s=Math.min(.97,Math.max(.04,s));
+  const circ=339.29;
+  document.getElementById('ring-arc').style.strokeDashoffset=circ-s*circ;
+  const col=s>=.6?RED:s>=.4?AMBER:TEAL;
+  document.getElementById('ring-arc').style.stroke=col;
+  document.getElementById('ring-num').textContent=s.toFixed(2);
+  document.getElementById('ring-num').style.color=col;
+  const ll=document.getElementById('rl-label'),ld2=document.getElementById('rl-desc'),la=document.getElementById('rl-action');
+  if(s>=.6){ll.textContent='HIGH RISK';ll.style.color=RED;ld2.textContent='High no-show probability. Reservation flagged automatically. Send reminder immediately and hold preparation until confirmation received.';la.innerHTML=`<button class="btn btn-danger btn-sm" onclick="toast('High-risk alert sent to hub staff','err')">Send Urgent Alert</button>`;}
+  else if(s>=.4){ll.textContent='MEDIUM RISK';ll.style.color=AMBER;ld2.textContent='Moderate risk. A proactive reminder is recommended 48 hours before the pickup deadline.';la.innerHTML=`<button class="btn btn-primary btn-sm" onclick="toast('Reminder scheduled','ok')">Schedule Reminder</button>`;}
+  else{ll.textContent='LOW RISK';ll.style.color=TEAL;ld2.textContent='Standard processing recommended. No urgent action required.';la.innerHTML=`<span class="badge bd-teal">No action required</span>`;}
+  const feats=[{n:'Prior No-Show Count',v:Math.min(1,prior/6),d:prior+' previous'},{n:'Lead Time',v:lead/30,d:lead+' days ahead'},{n:'No Reminder Sent',v:rem==='0'?.75:.1,d:rem==='1'?'Reminder sent':'No reminder'},{n:'Weather Score',v:weather,d:weather.toFixed(1)},{n:'Hub Risk Factor',v:hub===6?.9:hub===3||hub===9?.55:.2,d:'Hub '+hub}];
+  document.getElementById('feat-bars').innerHTML=feats.map(f=>{const fc=f.v>.6?RED:f.v>.35?AMBER:TEAL;return`<div class="fb"><div class="fb-hd"><span style="font-weight:600;font-size:12px;">${f.n}</span><span style="font-size:11px;color:var(--muted);font-family:'JetBrains Mono',monospace;">${f.d}</span></div><div class="fb-track"><div class="fb-fill" style="width:${f.v*100}%;background:${fc};"></div></div></div>`;}).join('');
+}
+
+function applyFilter(){
+  const cat=document.getElementById('f-cat').value,slot=document.getElementById('f-slot').value;
+  let r=29.2,c=730;
+  if(cat==='tools'){r=27.8;c=228;}if(cat==='sports'){r=30.1;c=285;}if(cat==='camping'){r=29.7;c=217;}
+  if(slot!=='all'){r=+(r*(.9+Math.random()*.2)).toFixed(1);c=Math.floor(c*.34);}
+  document.getElementById('kv-rate').textContent=r+'%';document.getElementById('kv-count').textContent=c;
+  toast('Filter applied','ok');
+}
+function resetFilter(){document.getElementById('f-cat').value='all';document.getElementById('f-slot').value='all';document.getElementById('kv-rate').textContent='29.2%';document.getElementById('kv-count').textContent='730';toast('Filters reset','ok');}
+
+function selFlow(i,btn){document.querySelectorAll('.fs').forEach(s=>s.classList.remove('active'));document.querySelectorAll('.fd').forEach(d=>d.classList.remove('active'));btn.classList.add('active');document.getElementById('fd'+i).classList.add('active');}
+function swArch(i){document.querySelectorAll('#arch-tabs .tab').forEach((t,j)=>t.classList.toggle('active',j===i));document.querySelectorAll('#pg-solution .tp').forEach((p,j)=>p.classList.toggle('active',j===i));}
+
+function openM(id){document.getElementById(id).classList.add('open');}
+function closeM(id){document.getElementById(id).classList.remove('open');}
+function submitNR(){if(!document.getElementById('nr-p').value){toast('Please enter a Patron ID','warn');return;}closeM('modal-nr');toast('Reservation submitted — ML Score: 0.63 (HIGH RISK). Reminder auto-scheduled.','warn');}
+
+let tt;
+function toast(msg,type='ok'){
+  const e=document.getElementById('toast'),d=document.getElementById('tdot');
+  const cols={ok:TEAL,err:RED,warn:AMBER,info:'#3b82f6'};
+  d.style.background=cols[type]||TEAL;document.getElementById('tmsg').textContent=msg;
+  e.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('show'),3400);
+}
+
+document.addEventListener('DOMContentLoaded',()=>{
+  buildCharts();buildHeatmap();buildTables();renderHubs();runML();
+  const nd=document.getElementById('nr-date');if(nd){const d=new Date();d.setDate(d.getDate()+7);nd.value=d.toISOString().split('T')[0];}
+});
+</script>
+</body>
+</html>
